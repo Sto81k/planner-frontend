@@ -1,0 +1,51 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body, html, #root {
+  height: 100vh; width: 100vw; overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background-color: #f5f5f5;
+}
+
+.column-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px; background-color: #ffffff; border-bottom: 1px solid #e0e0e0; min-height: 50px;
+}
+.tabs { display: flex; gap: 10px; flex-wrap: wrap; }
+.tab-button {
+  padding: 6px 12px; border: 1px solid #ccc; background-color: #fff;
+  border-radius: 4px; cursor: pointer; font-size: 14px; transition: all 0.2s;
+}
+.tab-button:hover { background-color: #f1f3f4; }
+.tab-button.active { background-color: #1a73e8; color: white; border-color: #1a73e8; }
+
+.resize-handle { width: 8px; background-color: #f5f5f5; cursor: col-resize; transition: background-color 0.2s; }
+.resize-handle:hover, .resize-handle:active { background-color: #1a73e8; }
+
+/* === АВТОРИЗАЦІЯ === */
+.auth-wrapper { display: flex; align-items: center; justify-content: center; height: 100vh; background-color: #f0f2f5; }
+.auth-card { background: white; padding: 40px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 100%; max-width: 400px; text-align: center; }
+.auth-card h2 { margin-bottom: 5px; color: #1f2937; }
+.auth-subtitle { color: #6b7280; font-size: 14px; margin-bottom: 25px; }
+.auth-input { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 15px; }
+.auth-submit-btn { width: 100%; padding: 12px; background-color: #1a73e8; color: white; border: none; border-radius: 6px; font-size: 16px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+.auth-submit-btn:hover { background-color: #1557b0; }
+.auth-switch { margin-top: 20px; font-size: 14px; color: #1a73e8; cursor: pointer; font-weight: 500; }
+.auth-switch:hover { text-decoration: underline; }
+
+/* === ГЛОБАЛЬНЕ КЕРУВАННЯ (FAB & MODAL) === */
+.global-fab-btn {
+  position: fixed; bottom: 25px; right: 25px; width: 55px; height: 55px;
+  background-color: #1f2937; color: white; border: none; border-radius: 50%;
+  font-size: 24px; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+  z-index: 9000; transition: transform 0.2s; display: flex; align-items: center; justify-content: center;
+}
+.global-fab-btn:hover { transform: scale(1.1) rotate(45deg); }
+
+.global-modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+.global-modal-content { background: white; padding: 25px 30px; border-radius: 12px; width: 100%; max-width: 450px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+.cleanup-desc { font-size: 13px; color: #6b7280; margin-bottom: 20px; line-height: 1.5; }
+.cleanup-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+.cleanup-row input { padding: 8px; border: 1px solid #d1d5db; border-radius: 4px; }
+.cleanup-modules h4 { margin: 20px 0 10px 0; font-size: 14px; color: #374151; }
+.cleanup-modules label { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 14px; cursor: pointer; }
+.btn-danger { background-color: #d93025; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 500; }
+.btn-danger:hover { background-color: #b31412; }

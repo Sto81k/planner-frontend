@@ -1,0 +1,279 @@
+.timeline-wrapper {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.timeline-header {
+  margin-bottom: 15px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.header-actions {
+  display: flex;
+  gap: 10px;
+}
+
+/* Стилі для нової кнопки перемикання */
+.toggle-subgoals-btn {
+  background-color: #f3f4f6;
+  color: #374151;
+  border: 1px solid #d1d5db;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  transition: all 0.2s;
+}
+
+.toggle-subgoals-btn:hover {
+  background-color: #e5e7eb;
+}
+
+/* Стан, коли підцілі приховані */
+.toggle-subgoals-btn.inactive {
+  background-color: #ffffff;
+  color: #9ca3af;
+  border-style: dashed;
+}
+
+.add-goal-btn {
+  background-color: #3b82f6;
+  color: white;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.add-goal-btn:hover {
+  background-color: #2563eb;
+}
+
+/* КОНТЕЙНЕР ШКАЛИ */
+.timeline-container {
+  flex: 1;
+  position: relative;
+  margin-left: 20px; /* Зсуваємо правіше, щоб звільнити місце для осі */
+  padding-top: 10px;
+  padding-bottom: 50px;
+  display: flex;
+  flex-direction: column;
+}
+
+.timeline-axis {
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 0;
+  width: 3px;
+  background-color: #e5e7eb;
+  border-radius: 2px;
+}
+
+/* КОЖНА ВУЗЛОВА ТОЧКА (ГРУПА ЦІЛЕЙ АБО СЬОГОДНІШНІЙ ДЕНЬ) */
+.timeline-node {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+}
+
+.node-dot {
+  position: absolute;
+  left: -5.5px; /* Ідеальне центрування на осі: (3px вісь / 2) - (14px крапка / 2) */
+  top: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid white;
+  z-index: 5;
+}
+
+.goal-dot { background-color: #3b82f6; }
+.today-dot { background-color: #ef4444; width: 16px; height: 16px; left: -6.5px; top: 3px; }
+.start-dot { background-color: #9ca3af; }
+
+/* ЧЕРВОНА ЛІНІЯ */
+.red-time-line {
+  position: absolute;
+  left: -15px; /* Трохи виходить за межі осі зліва */
+  right: 0;
+  top: 10px;
+  height: 2px;
+  background-color: #ef4444;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.node-content {
+  display: flex;
+  flex-direction: column;
+  padding-left: 20px; /* Відступ карток від осі */
+  width: 100%;
+}
+
+.node-date-label {
+  font-size: 11px;
+  color: #6b7280;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.today-label {
+  color: #ef4444;
+  font-weight: 700;
+}
+
+.goal-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+/* БАЗОВІ СТИЛІ КАРТКИ */
+.goal-item {
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  transition: all 0.2s;
+}
+
+.goal-item.main-goal {
+  border-left: 4px solid #3b82f6;
+}
+
+.goal-item.is-subgoal {
+  background-color: #f8fafc;
+  border-left: 3px dashed #9ca3af;
+  margin-left: 15px; 
+  transform: scale(0.96);
+  transform-origin: left center;
+}
+
+.goal-item.completed {
+  opacity: 0.5;
+  background-color: #f9fafb;
+}
+
+.goal-item.completed .goal-title {
+  text-decoration: line-through;
+}
+
+.goal-checkbox {
+  width: 16px;
+  height: 16px;
+  accent-color: #3b82f6;
+  cursor: pointer;
+}
+
+.goal-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.parent-ref {
+  font-size: 10px;
+  color: #6b7280;
+  margin-bottom: 2px;
+  font-weight: 500;
+}
+
+.goal-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.goal-numeric {
+  font-size: 12px;
+  color: #3b82f6;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.delete-goal-btn {
+  background: none;
+  border: none;
+  color: #ef4444;
+  cursor: pointer;
+  font-size: 16px;
+  opacity: 0;
+}
+
+.goal-item:hover .delete-goal-btn {
+  opacity: 1;
+}
+
+.empty-msg {
+  color: #9ca3af;
+  font-size: 13px;
+  margin-top: 20px;
+}
+
+/* ================= МОДАЛЬНЕ ВІКНО ================= */
+.modal-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.modal-content {
+  background: white;
+  padding: 20px;
+  border-radius: 8px;
+  width: 100%;
+  max-width: 380px;
+}
+
+.form-group {
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.form-group label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #4b5563;
+}
+
+.form-group input, .form-group select {
+  padding: 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 15px;
+}
+
+.btn-cancel, .btn-save {
+  padding: 8px 14px;
+  border-radius: 4px;
+  border: none;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.btn-cancel { background-color: #f3f4f6; color: #374151; }
+.btn-save { background-color: #3b82f6; color: white; }

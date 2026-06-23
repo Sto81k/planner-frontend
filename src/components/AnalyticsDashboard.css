@@ -1,0 +1,281 @@
+.analytics-wrapper {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: #374151;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+.analytics-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #e5e7eb;
+  margin-bottom: 15px;
+}
+
+.analytics-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #111827;
+  margin: 0;
+}
+
+.period-selector {
+  padding: 6px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background-color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+}
+
+.analytics-scroll-content {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding-right: 5px;
+}
+
+/* ================= БАЗОВА КАРТКА ================= */
+.an-card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 18px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+}
+
+h3 {
+  margin: 0 0 15px 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.card-subtitle {
+  margin: -10px 0 15px 0;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+/* ================= 1. ГІА КАРТКА ================= */
+.gia-card {
+  background: linear-gradient(145deg, #ffffff, #f8fafc);
+}
+
+.gia-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.info-tooltip {
+  width: 16px; height: 16px; border-radius: 50%; background: #e5e7eb; color: #6b7280;
+  display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700;
+  cursor: help;
+}
+
+.gia-main {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+}
+
+/* Круговий графік на CSS conic-gradient */
+.gia-circle {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  background: conic-gradient(var(--score-color) var(--score-deg), #f3f4f6 0deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.gia-circle-inner {
+  width: 74px;
+  height: 74px;
+  background-color: #fff;
+  border-radius: 50%;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
+}
+
+.gia-number { font-size: 28px; font-weight: 800; color: #111827; margin-top: 22px; }
+.gia-max { font-size: 12px; font-weight: 600; color: #9ca3af; margin-left: 2px; }
+
+.gia-breakdown {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.breakdown-item { display: flex; flex-direction: column; gap: 4px; }
+.bd-label { font-size: 12px; font-weight: 600; color: #4b5563; }
+.bd-bar-bg { width: 100%; height: 6px; background-color: #f3f4f6; border-radius: 3px; overflow: hidden; }
+.bd-bar-fill { height: 100%; border-radius: 3px; transition: width 1s ease-out; }
+
+.modifiers-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 15px;
+  border-top: 1px solid #f3f4f6;
+}
+
+.modifier-badge {
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+.mod-good { background-color: #e6f4ea; color: #137333; border-color: #ceead6; }
+.mod-bad { background-color: #fce8e6; color: #c5221f; border-color: #fad2cf; }
+.mod-warn { background-color: #fef0d9; color: #b06d00; border-color: #fce4c4; }
+.mod-neutral { background-color: #f3f4f6; color: #4b5563; border-color: #e5e7eb; }
+
+/* ================= 2. БАЛАНС ЧАСУ (STACKED BAR) ================= */
+.stacked-bar-container {
+  width: 100%;
+  height: 24px;
+  border-radius: 6px;
+  background-color: #f3f4f6;
+  overflow: hidden;
+  margin-bottom: 15px;
+}
+
+.stacked-bar {
+  display: flex;
+  height: 100%;
+  width: 100%;
+}
+
+.stacked-segment {
+  height: 100%;
+  transition: width 0.5s ease;
+  border-right: 1px solid rgba(255,255,255,0.3);
+}
+.stacked-segment:last-child { border-right: none; }
+
+.time-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+}
+
+.legend-dot { width: 10px; height: 10px; border-radius: 3px; margin-right: 10px; flex-shrink: 0; }
+.legend-name { flex: 1; color: #4b5563; font-weight: 500; }
+.legend-val { font-weight: 600; color: #111827; }
+
+/* ================= 3. МІНІ-КАРТКИ ДЕТАЛІЗАЦІЇ ================= */
+.detail-card {
+  position: relative;
+}
+
+.card-header-icon {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  font-size: 20px;
+  opacity: 0.8;
+}
+
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.mt-10 { margin-top: 15px; }
+
+.stat-label { font-size: 13px; font-weight: 600; color: #374151; }
+.stat-value { font-size: 16px; font-weight: 700; color: #111827; }
+
+.stat-subtext {
+  font-size: 11px;
+  color: #6b7280;
+  margin-top: 2px;
+}
+
+.color-red { color: #d93025; }
+.color-green { color: #1e8e3e; }
+
+/* ================= НОВІ СТИЛІ ДЛЯ ПРОЗОРОЇ МАТЕМАТИКИ ================= */
+.bd-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-bottom: 4px;
+}
+.bd-score {
+  font-size: 13px;
+  font-weight: 700;
+  color: #111827;
+}
+.bd-score-max {
+  color: #9ca3af;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.math-summary-box {
+  margin-top: 15px;
+  padding: 12px;
+  background-color: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #4b5563;
+}
+
+.math-formula {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-family: monospace;
+  font-size: 14px;
+}
+
+.math-formula span {
+  background: white;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid #e5e7eb;
+  font-weight: 600;
+  cursor: help;
+}
+
+.math-formula .math-sign {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #9ca3af;
+  font-weight: bold;
+}
+
+.math-formula .math-result {
+  background-color: #1a73e8;
+  color: white;
+  border-color: #1a73e8;
+}
