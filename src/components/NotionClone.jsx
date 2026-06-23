@@ -47,6 +47,7 @@ const EditableBlock = memo(({ html, className, placeholder, onInput, onKeyDown, 
 });
 
 export default function NotionClone() {
+  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
   const [notes, setNotes] = useState([]);
   const [activeNote, setActiveNote] = useState(null); // Тепер зберігає повний об'єкт нотатки
   const [isLoading, setIsLoading] = useState(true);
