@@ -279,3 +279,131 @@ h3 {
   color: white;
   border-color: #1a73e8;
 }
+
+/* ================= БЛОК 2: BAR CHART (ДИНАМІКА) ================= */
+.chart-container {
+  display: flex;
+  align-items: flex-end;
+  height: 140px;
+  gap: 4px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #e5e7eb;
+  margin-top: 15px;
+  overflow-x: auto;
+}
+
+.chart-bar-wrapper {
+  flex: 1;
+  min-width: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  height: 100%;
+  position: relative;
+  group: hover;
+}
+
+.chart-bar {
+  width: 100%;
+  background-color: #3b82f6;
+  border-radius: 3px 3px 0 0;
+  transition: background-color 0.2s, height 0.5s ease;
+  min-height: 2px;
+}
+
+.chart-bar:hover {
+  background-color: #1d4ed8;
+}
+
+.chart-label {
+  position: absolute;
+  bottom: -18px;
+  font-size: 9px;
+  color: #6b7280;
+  white-space: nowrap;
+}
+
+.chart-tooltip {
+  position: absolute;
+  top: -25px;
+  background: #1f2937;
+  color: white;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+  white-space: nowrap;
+  z-index: 10;
+}
+
+.chart-bar-wrapper:hover .chart-tooltip {
+  opacity: 1;
+}
+
+.trend-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 10px;
+}
+.trend-up { background-color: #dcfce7; color: #166534; }
+.trend-down { background-color: #fee2e2; color: #991b1b; }
+.trend-flat { background-color: #f3f4f6; color: #4b5563; }
+
+/* ================= БЛОК 3: МІНІ-ГРАФІКИ (DONUT) ================= */
+.mini-donuts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+
+.mini-donut-card {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  background: #f8fafc;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+}
+
+.mini-donut {
+  width: 55px; height: 55px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.mini-donut-inner {
+  width: 43px; height: 43px;
+  background: #f8fafc; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; color: #1e293b;
+}
+
+/* ================= БЛОК 4: СИСТЕМНІ МОДИФІКАТОРИ ================= */
+.modifiers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.mod-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.mod-row.positive { background-color: #f0fdf4; color: #166534; border-left: 3px solid #22c55e; }
+.mod-row.negative { background-color: #fef2f2; color: #991b1b; border-left: 3px solid #ef4444; }
+.mod-score { font-weight: 700; }

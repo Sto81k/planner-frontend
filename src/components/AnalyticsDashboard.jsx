@@ -2,353 +2,303 @@ import React, { useState, useEffect, useMemo } from 'react';
 import './AnalyticsDashboard.css';
 
 export default function AnalyticsDashboard() {
-  const [period, setPeriod] = useState('month');
+  const [startDate, setStartDate] = useState(() => {
+    const d = new Date(); d.setDate(d.getDate() - 30);
+    return d.toISOString().split('T')[0];
+  });
+  const [endDate, setEndDate] = useState(() => new Date().toISOString().split('T')[0]);
+  
   const [dbData, setDbData] = useState({ goals: [], tasks: [], events: [], categories: [] });
   const [isLoading, setIsLoading] = useState(true);
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
-  
-  // --- 1. ЗАВАНТАЖЕННЯ ВСІХ ДАНИХ З БЕКЕНДУ ---
-  useEffect(() => {
+
+  const loadData = () => {
     const token = localStorage.getItem('token');
     const headers = { 'Authorization': `Bearer ${token}` };
-
     Promise.all([
       fetch(`${API_URL}/api/goals`, { headers }).then(res => res.json()),
       fetch(`${API_URL}/api/tasks`, { headers }).then(res => res.json()),
       fetch(`${API_URL}/api/calendar/events`, { headers }).then(res => res.json()),
       fetch(`${API_URL}/api/calendar/categories`, { headers }).then(res => res.json())
-    ])
-    .then(([goals, tasks, events, categories]) => {
+    ]).then(([goals, tasks, events, categories]) => {
       setDbData({ goals, tasks, events, categories });
       setIsLoading(false);
-    })
-    .catch(err => {
-      console.error('Помилка завантаження аналітики:', err);
-      setIsLoading(false);
     });
-  }, []);
-
-  // --- 2. ДИНАМІЧНИЙ РОЗРАХУНОК МЕТРИК ЗА ПЕРІОД (ФІЛЬТР "ЧЕРВОНОЇ ЛІНІЇ") ---
-  const rawData = useMemo(() => {
-    if (isLoading) return null;
-
-    const now = new Date();
-    const todayStr = now.toISOString().split('T')[0];
-    const currentHour = now.getHours() + now.getMinutes() / 60;
-
-    const periodDays = period === 'week' ? 7 : period === 'month' ? 30 : period === 'year' ? 365 : 10000;
-    const cutoffDate = new Date(now.getTime() - periodDays * 24 * 60 * 60 * 1000);
-
-    // Фільтр 1: Відсікаємо все, що старіше за обраний період (напр. старіше місяця)
-    const fGoals = dbData.goals.filter(g => new Date(g.createdAt) >= cutoffDate);
-    const fTasks = dbData.tasks.filter(t => new Date(t.createdAt) >= cutoffDate);
-    const fEventsPeriod = dbData.events.filter(e => new Date(e.date) >= cutoffDate);
-
-    // ФІЛЬТР 2: "ЧЕРВОНА ЛІНІЯ" - Відсікаємо МАЙБУТНЄ
-    const pastEvents = fEventsPeriod.filter(e => {
-      if (e.date < todayStr) return true; // Вчора і раніше
-      if (e.date === todayStr) {
-        if (e.isAllDay) return true; // Події на весь день рахуємо
-        return e.startHour <= currentHour; // Тільки ті години, які вже минули
-      }
-      return false; // Майбутні дати ігноруємо
-    });
-
-    const pastTasks = fTasks; // Задачі створюються в реальному часі, майбутніх не буває
-
-    // Для цілей рахуємо тільки ті, дедлайн яких ВЖЕ НАСТАВ, АБО які вже ВИКОНАНІ.
-    // Якщо дедлайн у 2027 році і ціль не виконана — вона не псує статистику зараз.
-    const pastGoals = fGoals.filter(g => g.completed || g.deadline <= todayStr);
-    const mainGoals = pastGoals.filter(g => !g.isSubGoal);
-    const subGoals = pastGoals.filter(g => g.isSubGoal);
-
-    // Ефективний час у системі (щоб не показувало 380 годин вільного часу на 2-й день реєстрації)
-    const allDates = [...dbData.goals, ...dbData.tasks, ...dbData.events].map(i => new Date(i.createdAt || i.date).getTime());
-    const firstActivity = allDates.length > 0 ? Math.min(...allDates) : now.getTime();
-    const daysInSystem = Math.max(1, Math.ceil((now.getTime() - firstActivity) / (1000 * 3600 * 24)));
-    const effectiveDays = Math.min(periodDays, daysInSystem);
-
-    const calcSpeed = (arr) => {
-      const comp = arr.filter(g => g.completed);
-      if (!comp.length) return 0;
-      const diffs = comp.map(g => (new Date(g.updatedAt) - new Date(g.deadline)) / (1000 * 3600 * 24));
-      return diffs.reduce((a, b) => a + b, 0) / diffs.length;
-    };
-
-    const compTasks = pastTasks.filter(t => t.completed);
-    const avgCompletionHours = compTasks.length 
-      ? compTasks.reduce((acc, t) => acc + (new Date(t.updatedAt) - new Date(t.createdAt)) / (1000 * 3600), 0) / compTasks.length 
-      : 0;
-
-    let plannedHoursTotal = 0;
-    let completedHoursTotal = 0;
-    let repetitiveTotal = 0;
-    let repetitiveCompleted = 0;
-    
-    const catMap = {};
-    dbData.categories.forEach(c => catMap[c._id] = { name: c.name, color: c.color, completed: 0 });
-    if (!catMap['1']) catMap['1'] = { name: 'Інше', color: '#1a73e8', completed: 0 };
-
-    const compDates = new Set(); 
-
-    // Використовуємо ТІЛЬКИ МИНУЛІ події
-    pastEvents.forEach(e => {
-      const dur = e.isAllDay ? 8 : (e.duration || 0); 
-      plannedHoursTotal += dur;
-      
-      if (e.seriesId) {
-        repetitiveTotal++;
-        if (e.completed) repetitiveCompleted++;
-      }
-
-      if (e.completed) {
-        completedHoursTotal += dur;
-        compDates.add(e.date);
-        const catId = catMap[e.categoryId] ? e.categoryId : '1';
-        catMap[catId].completed += dur;
-      }
-    });
-
-    const sortedDates = Array.from(compDates).sort((a, b) => new Date(a) - new Date(b));
-    let longestBreakDays = 0;
-    for (let i = 1; i < sortedDates.length; i++) {
-      const diff = (new Date(sortedDates[i]) - new Date(sortedDates[i-1])) / (1000 * 3600 * 24);
-      if (diff > longestBreakDays) longestBreakDays = diff;
-    }
-
-    return {
-      daysInSystem, effectiveDays,
-      goals: {
-        mainTotal: mainGoals.length, mainCompleted: mainGoals.filter(g => g.completed).length,
-        subTotal: subGoals.length, subCompleted: subGoals.filter(g => g.completed).length,
-        avgSpeedMain: calcSpeed(mainGoals),
-        avgSpeedSub: calcSpeed(subGoals)
-      },
-      calendar: {
-        plannedHoursTotal, completedHoursTotal,
-        categories: Object.values(catMap).filter(c => c.completed > 0),
-        repetitiveTotal, repetitiveCompleted,
-        longestBreakDays: Math.floor(longestBreakDays)
-      },
-      tasks: {
-        total: pastTasks.length, completed: compTasks.length,
-        avgCompletionHours: Math.round(avgCompletionHours)
-      }
-    };
-  }, [dbData, period, isLoading]);
-
-  // ================= АБСОЛЮТНО ГНУЧКА МАТЕМАТИЧНА МОДЕЛЬ =================
-  const stats = useMemo(() => {
-    if (!rawData) return null;
-    const d = rawData;
-
-    // --- 1. Ефективність цілей (Макс 45 балів) ---
-    // ТЕПЕР РАХУЄМО СУВОРО: Виконані / ВСІ В PERIOD (навіть якщо дедлайн в майбутньому)
-    const allPeriodGoals = [...dbData.goals.filter(g => new Date(g.createdAt) >= new Date(new Date().getTime() - (period === 'week' ? 7 : 30) * 24 * 60 * 60 * 1000))];
-    const totalGoals = allPeriodGoals.length || 1;
-    const completedGoals = allPeriodGoals.filter(g => g.completed).length;
-    
-    const e_goals = completedGoals / totalGoals; 
-    const scoreGoals = e_goals * 45; // Тепер це буде пропорційно 2/10 = 9 балів, а не 45
-
-    // --- 2. Ефективність календаря (Макс 35 балів) ---
-    const hoursRate = d.calendar.plannedHoursTotal > 0 ? d.calendar.completedHoursTotal / d.calendar.plannedHoursTotal : 0;
-    const repRate = d.calendar.repetitiveTotal > 0 ? d.calendar.repetitiveCompleted / d.calendar.repetitiveTotal : 0;
-    const e_calendar = (hoursRate * 0.6) + (repRate * 0.4);
-    const scoreCalendar = Math.min(35, e_calendar * 35);
-
-    // --- 3. Ефективність задач (Макс 20 балів) ---
-    const taskRate = d.tasks.total > 0 ? d.tasks.completed / d.tasks.total : 0;
-    const e_tasks = taskRate;
-    const scoreTasks = e_tasks * 20;
-
-    // --- ДИНАМІЧНІ МОДИФІКАТОРИ ---
-    const m_system = d.calendar.longestBreakDays > 3 ? 0.8 : d.calendar.longestBreakDays === 0 ? 1.1 : 1.0;
-    
-    let maxCategoryHours = 0;
-    let activeCategoriesCount = 0;
-    d.calendar.categories.forEach(c => {
-      if (c.completed > 0) activeCategoriesCount++;
-      if (c.completed > maxCategoryHours) maxCategoryHours = c.completed;
-    });
-
-    const dominantRatio = d.calendar.completedHoursTotal > 0 ? maxCategoryHours / d.calendar.completedHoursTotal : 0;
-    let m_diversity = 1.0;
-    if (dominantRatio > 0.8) m_diversity = 0.9; 
-    else if (dominantRatio <= 0.7 && activeCategoriesCount >= 3) m_diversity = 1.1; 
-
-    // --- ГЛОБАЛЬНИЙ ІНДЕКС (ГІА) ---
-    const baseScore = scoreGoals + scoreCalendar + scoreTasks;
-    const finalScore = Math.min(100, Math.max(0, Math.round(baseScore * m_system * m_diversity)));
-
-    // --- БАЛАНС ЧАСУ ---
-    // Рахуємо фізичний час ТІЛЬКИ за ті дні, які ми реально прожили (effectiveDays)
-    const totalPhysicalHours = d.effectiveDays * 24;
-    const livingHoursDeduced = d.effectiveDays * 10; // Сон + Їжа
-    const activeHoursCapacity = totalPhysicalHours - livingHoursDeduced;
-    const unplannedHours = Math.max(0, activeHoursCapacity - d.calendar.completedHoursTotal);
-
-    let conicGradientString = '';
-    let currentPercentage = 0;
-    d.calendar.categories.forEach(cat => {
-      if (cat.completed > 0) {
-        const percentage = (cat.completed / d.calendar.completedHoursTotal) * 100;
-        conicGradientString += `${cat.color} ${currentPercentage}% ${currentPercentage + percentage}%, `;
-        currentPercentage += percentage;
-      }
-    });
-    conicGradientString = conicGradientString.slice(0, -2); 
-
-    const timeDistribution = [
-      ...d.calendar.categories.filter(c => c.completed > 0).map(c => ({
-        ...c, percent: (c.completed / activeHoursCapacity) * 100
-      })),
-      { name: 'Вільний час', completed: unplannedHours, color: '#e5e7eb', percent: (unplannedHours / activeHoursCapacity) * 100 }
-    ];
-
-    return {
-      scoreGoals, scoreCalendar, scoreTasks, totalGoals, completedGoals,
-      m_system, m_diversity, 
-      finalScore, baseScore, conicGradientString,
-      activeHoursCapacity, timeDistribution
-    };
-  }, [rawData, dbData.goals, period]);
-
-  const getScoreColor = (score) => {
-    if (score >= 80) return '#1e8e3e';
-    if (score >= 50) return '#f29900';
-    return '#d93025';
   };
 
-  if (isLoading || !stats || !rawData) return <div style={{ padding: '20px', color: '#6b7280' }}>Завантаження даних...</div>;
+  useEffect(() => {
+    loadData();
+    window.addEventListener('dataChanged', loadData);
+    return () => window.removeEventListener('dataChanged', loadData);
+  }, []);
+
+  const stats = useMemo(() => {
+    if (isLoading) return null;
+    
+    const startObj = new Date(startDate);
+    const endObj = new Date(endDate);
+    const periodDays = Math.max(1, Math.ceil((endObj - startObj) / (1000 * 3600 * 24)) + 1);
+
+    const fEvents = dbData.events.filter(e => {
+      const ed = new Date(e.date);
+      return ed >= startObj && ed <= endObj;
+    });
+    const fTasks = dbData.tasks.filter(t => new Date(t.createdAt) >= startObj && new Date(t.createdAt) <= endObj);
+    const fGoals = dbData.goals.filter(g => new Date(g.createdAt) >= startObj && new Date(g.createdAt) <= endObj);
+
+    const catMap = {};
+    dbData.categories.forEach(c => catMap[c._id] = { name: c.name, color: c.color, hours: 0 });
+    const defaultCat = { name: 'Інше', color: '#9ca3af', hours: 0 };
+
+    let totalActiveHours = 0;
+    const dailyHours = {};
+
+    for (let i = 0; i < periodDays; i++) {
+      const d = new Date(startObj.getTime() + i * 24 * 60 * 60 * 1000);
+      dailyHours[d.toISOString().split('T')[0]] = 0;
+    }
+
+    fEvents.forEach(e => {
+      if (e.completed || !e.seriesId) {
+        const dur = e.duration || 1;
+        totalActiveHours += dur;
+        if (dailyHours[e.date] !== undefined) dailyHours[e.date] += dur;
+        if (catMap[e.categoryId]) catMap[e.categoryId].hours += dur;
+        else defaultCat.hours += dur;
+      }
+    });
+
+    const activeDaysArr = Object.values(dailyHours);
+    const avgDaily = activeDaysArr.reduce((a, b) => a + b, 0) / periodDays;
+    
+    let maxDayStr = Object.keys(dailyHours)[0] || '';
+    let minDayStr = Object.keys(dailyHours)[0] || '';
+    Object.keys(dailyHours).forEach(d => {
+      if (dailyHours[d] > dailyHours[maxDayStr]) maxDayStr = d;
+      if (dailyHours[d] < dailyHours[minDayStr]) minDayStr = d;
+    });
+    
+    const half = Math.floor(activeDaysArr.length / 2);
+    const firstHalfAvg = activeDaysArr.slice(half).reduce((a,b)=>a+b,0) / half || 1;
+    const secondHalfAvg = activeDaysArr.slice(0, half).reduce((a,b)=>a+b,0) / half || 0;
+    const trendPercent = Math.round(((secondHalfAvg - firstHalfAvg) / firstHalfAvg) * 100);
+
+    const totalPhysicalHours = periodDays * 24;
+    const sleepHours = periodDays * 10;
+    const freeTime = Math.max(0, totalPhysicalHours - sleepHours - totalActiveHours);
+
+    // Збираємо всі активні категорії та заглушку
+    let rawCategoriesList = Object.values(catMap).filter(c => c.hours > 0);
+    if (defaultCat.hours > 0) rawCategoriesList.push(defaultCat);
+    
+    // ОБ'ЄДНАННЯ ДУБЛІКАТІВ ЗА НАЗВОЮ
+    const mergedMap = {};
+    rawCategoriesList.forEach(c => {
+      const cleanName = c.name.trim(); // Забираємо випадкові пробіли, щоб "Інше " і "Інше" рахувалися як одне
+      if (mergedMap[cleanName]) {
+        // Якщо така назва вже є, просто плюсуємо години
+        mergedMap[cleanName].hours += c.hours;
+      } else {
+        // Якщо немає, створюємо новий запис (колір візьметься від першого знайденого)
+        mergedMap[cleanName] = { ...c, name: cleanName };
+      }
+    });
+
+    // Перетворюємо об'єкт назад у масив і сортуємо від найбільшого до найменшого
+    const categoriesList = Object.values(mergedMap).sort((a,b) => b.hours - a.hours);
+
+    const timeDistribution = [
+      { name: 'Сон та Побут', color: '#cbd5e1', hours: sleepHours },
+      ...categoriesList,
+      { name: 'Вільний час', color: '#e5e7eb', hours: freeTime }
+    ];
+
+    const completedGoals = fGoals.filter(g => g.completed).length;
+    const totalGoals = fGoals.length || 1;
+    const completedTasks = fTasks.filter(t => t.completed).length;
+    const totalTasks = fTasks.length || 1;
+
+    // === БАЗОВИЙ БАЛ ===
+    let baseScore = ((completedGoals/totalGoals)*40) + ((completedTasks/totalTasks)*20) + (avgDaily/8 * 40);
+    if (baseScore > 100) baseScore = 100;
+    
+    // === ЛОГІКА МОДИФІКАТОРІВ ===
+    const modifiers = [];
+    if (completedGoals > 0) modifiers.push({ text: `Досягнуто цілей: ${completedGoals}`, value: `+${completedGoals * 15}`, type: 'positive' });
+    if (completedTasks > 0) modifiers.push({ text: `Виконано задач: ${completedTasks}`, value: `+${completedTasks * 3}`, type: 'positive' });
+    
+    if (avgDaily >= 6) modifiers.push({ text: 'Висока інтенсивність (>6 год/день)', value: '+15', type: 'positive' });
+    else if (avgDaily < 2) modifiers.push({ text: 'Низька активність (<2 год/день)', value: '-10', type: 'negative' });
+    
+    if (trendPercent > 10) modifiers.push({ text: 'Позитивний тренд активності', value: '+10', type: 'positive' });
+    else if (trendPercent < -10) modifiers.push({ text: 'Спад продуктивності', value: '-10', type: 'negative' });
+
+    // Підрахунок фінального балу з урахуванням модифікаторів
+    let finalScore = Math.round(baseScore);
+    modifiers.forEach(mod => {
+      finalScore += parseInt(mod.value);
+    });
+
+    if (finalScore > 100) finalScore = 100;
+    if (finalScore < 0) finalScore = 0;
+
+    return {
+      dailyHours, avgDaily, maxDayStr, minDayStr, trendPercent,
+      timeDistribution, totalPhysicalHours, totalActiveHours, categoriesList,
+      goals: { total: totalGoals, comp: completedGoals },
+      tasks: { total: totalTasks, comp: completedTasks },
+      finalScore, baseScore, modifiers // Повертаємо модифікатори у компонент
+    };
+  }, [dbData, startDate, endDate, isLoading]);
+
+  if (isLoading || !stats) return <div style={{ padding: '20px', color: '#6b7280' }}>Завантаження глибокої аналітики...</div>;
+
+  const chartKeys = Object.keys(stats.dailyHours).sort((a,b) => new Date(a)-new Date(b));
+  const maxHoursInChart = Math.max(...Object.values(stats.dailyHours), 8);
+  const getScoreColor = (s) => s >= 80 ? '#16a34a' : s >= 50 ? '#d97706' : '#dc2626';
 
   return (
     <div className="analytics-wrapper">
-      <div className="analytics-header">
+      <div className="analytics-header" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '10px' }}>
         <h2 className="analytics-title">Системна Аналітика</h2>
-        <select className="period-selector" value={period} onChange={(e) => setPeriod(e.target.value)}>
-          <option value="week">Останні 7 днів</option>
-          <option value="month">Останні 30 днів</option>
-          <option value="year">Цей рік</option>
-          <option value="all">За весь час</option>
-        </select>
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <input type="date" className="period-selector" value={startDate} onChange={e => setStartDate(e.target.value)} />
+          <span style={{color: '#6b7280', fontSize: '13px'}}>-</span>
+          <input type="date" className="period-selector" value={endDate} onChange={e => setEndDate(e.target.value)} />
+        </div>
       </div>
 
       <div className="analytics-scroll-content">
         
-        {/* ГІА */}
-        <div className="an-card gia-card">
-          <div className="gia-header">
-            <h3>Глобальний Індекс Активності (ГІА)</h3>
-            <span className="info-tooltip" title="Показує лише ваші досягнення в МИНУЛОМУ часі. Заплановане майбутнє не знижує бал.">?</span>
-          </div>
-          
-          <div className="gia-main">
-            <div className="gia-circle" style={{ '--score-color': getScoreColor(stats.finalScore), '--score-deg': `${(stats.finalScore / 100) * 360}deg` }}>
-              <div className="gia-circle-inner">
-                <span className="gia-number">{stats.finalScore}</span><span className="gia-max">/ 100</span>
+        {/* БЛОК 1: ГІА ТА ДЕТАЛІЗОВАНИЙ БАЛАНС */}
+        <div className="an-card">
+          <h3>Глобальний Індекс Активності (ГІА)</h3>
+          <div style={{ display: 'flex', gap: '20px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+            <div className="gia-circle" style={{ width: '100px', height: '100px', borderRadius: '50%', background: `conic-gradient(${getScoreColor(stats.finalScore)} ${(stats.finalScore/100)*360}deg, #f1f5f9 0deg)`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <div style={{ width: '80px', height: '80px', background: 'white', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '26px', fontWeight: 'bold', color: '#0f172a' }}>
+                {stats.finalScore}
               </div>
             </div>
             
-            <div className="gia-breakdown">
-              <div className="breakdown-item">
-                <div className="bd-label-row">
-                  <span className="bd-label">🎯 Цілі</span>
-                  <span className="bd-score">{stats.scoreGoals.toFixed(1)} <span className="bd-score-max">/ 45 балів</span></span>
-                </div>
-                <div className="bd-bar-bg"><div className="bd-bar-fill" style={{ width: `${(stats.scoreGoals / 45) * 100}%`, backgroundColor: '#8e24aa' }}></div></div>
-              </div>
+            <div style={{ flex: 1, minWidth: '200px' }}>
+              <p style={{ margin: '0 0 15px 0', fontSize: '14px', color: '#475569', lineHeight: '1.4' }}>
+                Базовий розрахунок ефективності за обраний період становить <strong>{Math.round(stats.baseScore)} балів</strong>.
+              </p>
               
-              <div className="breakdown-item">
-                <div className="bd-label-row">
-                  <span className="bd-label">📅 Календар</span>
-                  <span className="bd-score">{stats.scoreCalendar.toFixed(1)} <span className="bd-score-max">/ 35 балів</span></span>
-                </div>
-                <div className="bd-bar-bg"><div className="bd-bar-fill" style={{ width: `${(stats.scoreCalendar / 35) * 100}%`, backgroundColor: '#1a73e8' }}></div></div>
+              <div style={{ fontSize: '12px', fontWeight: '600', color: '#1f2937', marginBottom: '8px' }}>Структура активного часу ({stats.totalActiveHours} год):</div>
+              
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '15px' }}>
+                {stats.categoriesList.length === 0 ? (
+                   <div style={{fontSize: '12px', color: '#9ca3af'}}>Немає активності в цьому періоді</div>
+                ) : (
+                  stats.categoriesList.map(c => {
+                    const percent = stats.totalActiveHours > 0 ? Math.round((c.hours / stats.totalActiveHours) * 100) : 0;
+                    return (
+                      <div key={c.name} style={{ display: 'flex', alignItems: 'center', fontSize: '13px' }}>
+                        <div style={{ width: '10px', height: '10px', backgroundColor: c.color, borderRadius: '2px', marginRight: '8px' }}></div>
+                        <span style={{ flex: 1, color: '#4b5563' }}>{c.name}</span>
+                        <span style={{ fontWeight: '600', color: '#111827', marginRight: '10px' }}>{c.hours}г</span>
+                        <span style={{ width: '35px', textAlign: 'right', color: '#6b7280', fontSize: '12px' }}>{percent}%</span>
+                      </div>
+                    )
+                  })
+                )}
               </div>
 
-              <div className="breakdown-item">
-                <div className="bd-label-row">
-                  <span className="bd-label">✅ Задачі</span>
-                  <span className="bd-score">{stats.scoreTasks.toFixed(1)} <span className="bd-score-max">/ 20 балів</span></span>
-                </div>
-                <div className="bd-bar-bg"><div className="bd-bar-fill" style={{ width: `${(stats.scoreTasks / 20) * 100}%`, backgroundColor: '#1e8e3e' }}></div></div>
+              {/* ОСЬ ПРАВИЛЬНИЙ ВАРІАНТ */}
+              <div style={{ fontSize: '11px', fontWeight: '600', color: '#64748b', marginBottom: '4px', marginTop: '12px' }}>Співвідношення активного часу:</div>
+              <div style={{ display: 'flex', height: '12px', borderRadius: '4px', overflow: 'hidden', backgroundColor: '#f1f5f9' }}>
+                {stats.categoriesList.map(c => (
+                  <div 
+                    key={c.name} 
+                    style={{ 
+                      width: `${stats.totalActiveHours > 0 ? (c.hours / stats.totalActiveHours) * 100 : 0}%`, 
+                      backgroundColor: c.color 
+                    }} 
+                    title={`${c.name}: ${c.hours}г (${Math.round((c.hours / stats.totalActiveHours) * 100)}%)`} 
+                  />
+                ))}
               </div>
-            </div>
-          </div>
-
-          <div className="math-summary-box">
-            <div style={{marginBottom: '6px', textAlign: 'center', fontWeight: 'bold'}}>Як розраховується фінальний бал?</div>
-            <div className="math-formula">
-              <span title="Сума балів Цілей, Календаря та Задач">База: {stats.baseScore.toFixed(1)}</span>
-              <span className="math-sign">×</span>
-              <span title="Модифікатор системності (чи є довгі паузи)">Систем.: {stats.m_system.toFixed(2)}</span>
-              <span className="math-sign">×</span>
-              <span title="Модифікатор різноманітності (баланс категорій)">Баланс: {stats.m_diversity.toFixed(2)}</span>
-              <span className="math-sign">=</span>
-              <span className="math-result">ГІА: {stats.finalScore}</span>
             </div>
           </div>
         </div>
 
-        {/* РОЗПОДІЛ ЗА КАТЕГОРІЯМИ (Круговий графік) */}
-        <div className="an-card distribution-card">
-          <h3>Розподіл часу (Виконано: {rawData.calendar.completedHoursTotal} год)</h3>
-          <div className="donut-container" style={{ display: 'flex', gap: '20px', alignItems: 'center', flexWrap: 'wrap' }}>
-            <div className="donut-chart" style={{ width: '100px', height: '100px', borderRadius: '50%', background: `conic-gradient(${stats.conicGradientString || '#f3f4f6 0% 100%'})`, flexShrink: 0 }}>
-              <div style={{ width: '70px', height: '70px', background: 'white', borderRadius: '50%', margin: '15px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px', fontWeight: 'bold' }}>
-                {rawData.calendar.completedHoursTotal}
-              </div>
+        {/* БЛОК 2: ДИНАМІКА КАЛЕНДАРЯ */}
+        <div className="an-card">
+          <h3>Динаміка Календаря</h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#475569' }}>
+            <span>Середня активність: <strong>{stats.avgDaily.toFixed(1)} год/день</strong></span>
+            <span className={`trend-badge ${stats.trendPercent > 0 ? 'trend-up' : stats.trendPercent < 0 ? 'trend-down' : 'trend-flat'}`} style={{ marginTop: 0 }}>
+              {stats.trendPercent > 0 ? '↗' : stats.trendPercent < 0 ? '↘' : '→'} {Math.abs(stats.trendPercent)}%
+            </span>
+          </div>
+
+          <div className="chart-container">
+            {chartKeys.map((date, idx) => {
+              const h = stats.dailyHours[date];
+              const isBest = date === stats.maxDayStr;
+              const isWorst = date === stats.minDayStr;
+              return (
+                <div key={date} className="chart-bar-wrapper">
+                  <div className="chart-tooltip">{date}: {h} год</div>
+                  <div className="chart-bar" style={{ height: `${(h/maxHoursInChart)*100}%`, backgroundColor: isBest ? '#22c55e' : isWorst ? '#ef4444' : '#3b82f6' }} />
+                  {idx % Math.ceil(chartKeys.length/7) === 0 && <div className="chart-label">{date.slice(8,10)}</div>}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* БЛОК 3: ЕФЕКТИВНІСТЬ ЦІЛЕЙ ТА ЗАДАЧ */}
+        <div className="mini-donuts-grid">
+          <div className="mini-donut-card">
+            <div className="mini-donut" style={{ background: `conic-gradient(#8b5cf6 ${(stats.goals.comp/stats.goals.total)*360}deg, #f1f5f9 0deg)` }}>
+              <div className="mini-donut-inner">{Math.round((stats.goals.comp/stats.goals.total)*100)}%</div>
             </div>
-            <div className="donut-legend" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: '8px', flex: 1 }}>
-              {rawData.calendar.categories.map(cat => (
-                <div key={cat.name} style={{ display: 'flex', alignItems: 'center', fontSize: '13px' }}>
-                  <span style={{ width: '10px', height: '10px', backgroundColor: cat.color, borderRadius: '3px', marginRight: '6px' }}></span>
-                  <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cat.name}</span>
-                  <strong>{Math.round((cat.completed / rawData.calendar.completedHoursTotal) * 100)}%</strong>
+            <div>
+              <div style={{ fontSize: '14px', fontWeight: 'bold', color: '#1e293b' }}>Цілі</div>
+              <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>{stats.goals.comp} з {stats.goals.total} виконано</div>
+            </div>
+          </div>
+
+          <div className="mini-donut-card">
+            <div className="mini-donut" style={{ background: `conic-gradient(#14b8a6 ${(stats.tasks.comp/stats.tasks.total)*360}deg, #f1f5f9 0deg)` }}>
+              <div className="mini-donut-inner">{Math.round((stats.tasks.comp/stats.tasks.total)*100)}%</div>
+            </div>
+            <div>
+              <div style={{ fontSize: '14px', fontWeight: 'bold', color: '#1e293b' }}>Задачі</div>
+              <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>{stats.tasks.comp} з {stats.tasks.total} виконано</div>
+            </div>
+          </div>
+        </div>
+
+        {/* БЛОК 4: СИСТЕМНІ МОДИФІКАТОРИ (ВІДНОВЛЕНО) */}
+        <div className="an-card" style={{ padding: '15px' }}>
+          <h3 style={{ marginBottom: '5px' }}>⚡ Системні Модифікатори</h3>
+          <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 10px 0' }}>Дії, які вплинули на фінальний бал ГІА.</p>
+          
+          {stats.modifiers.length === 0 ? (
+            <div style={{ fontSize: '13px', color: '#9ca3af', fontStyle: 'italic' }}>Немає активних модифікаторів за цей період.</div>
+          ) : (
+            <div className="modifiers-list" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {stats.modifiers.map((mod, idx) => (
+                <div key={idx} style={{ 
+                  display: 'flex', 
+                  justifyContent: 'space-between', 
+                  alignItems: 'center', 
+                  background: mod.type === 'positive' ? '#f0fdf4' : '#fef2f2', 
+                  padding: '8px 12px', 
+                  borderRadius: '6px', 
+                  border: `1px solid ${mod.type === 'positive' ? '#bbf7d0' : '#fecaca'}` 
+                }}>
+                  <span style={{ fontSize: '13px', color: '#374151' }}>{mod.text}</span>
+                  <span style={{ fontSize: '14px', fontWeight: 'bold', color: mod.type === 'positive' ? '#16a34a' : '#dc2626' }}>
+                    {mod.value}
+                  </span>
                 </div>
               ))}
             </div>
-          </div>
-        </div>
-
-        {/* БАЛАНС ЧАСУ (STACKED BAR) */}
-        <div className="an-card time-balance-card">
-          <h3>Заповненість активного часу</h3>
-          <p className="card-subtitle">Всього {stats.activeHoursCapacity} годин (без урахування 10 год/добу на сон та їжу за {rawData.effectiveDays} днів)</p>
-          
-          <div className="stacked-bar-container" style={{ display: 'flex', height: '24px', borderRadius: '6px', overflow: 'hidden', margin: '15px 0' }}>
-            {stats.timeDistribution.map(cat => (
-              <div key={cat.name} style={{ width: `${cat.percent}%`, backgroundColor: cat.color, borderRight: '1px solid rgba(255,255,255,0.3)' }} title={`${cat.name}: ${cat.completed} год`}></div>
-            ))}
-          </div>
-          
-          <div className="time-legend" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '8px' }}>
-            {stats.timeDistribution.map(cat => (
-              <div key={cat.name} style={{ display: 'flex', alignItems: 'center', fontSize: '13px' }}>
-                <span style={{ width: '10px', height: '10px', backgroundColor: cat.color, borderRadius: '3px', marginRight: '8px' }}></span>
-                <span style={{ flex: 1 }}>{cat.name}</span>
-                <strong>{cat.completed}г ({Math.round(cat.percent)}%)</strong>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* ДЕТАЛІЗАЦІЯ */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', paddingBottom: '20px' }}>
-          <div className="an-card detail-card">
-            <h3>🎯 Цілі</h3>
-            <div className="stat-row"><span className="stat-label">Головні:</span> <span className="stat-value">{rawData.goals.mainCompleted}/{rawData.goals.mainTotal}</span></div>
-            <div className="stat-subtext mb-10" style={{marginBottom: '10px'}}>{rawData.goals.avgSpeedMain < 0 ? `Раніше дедлайну на ${Math.abs(Math.round(rawData.goals.avgSpeedMain))} дн.` : `Запізнення ${Math.round(rawData.goals.avgSpeedMain)} дн.`}</div>
-            <div className="stat-row"><span className="stat-label">Підцілі:</span> <span className="stat-value">{rawData.goals.subCompleted}/{rawData.goals.subTotal}</span></div>
-          </div>
-          
-          <div className="an-card detail-card">
-            <h3>📅 Календар</h3>
-            <div className="stat-row"><span className="stat-label">Повторювані:</span> <span className="stat-value">{Math.round((rawData.calendar.repetitiveCompleted / (rawData.calendar.repetitiveTotal || 1)) * 100)}%</span></div>
-            <div className="stat-subtext mb-10" style={{marginBottom: '10px'}}>Виконано {rawData.calendar.repetitiveCompleted} з {rawData.calendar.repetitiveTotal}</div>
-            <div className="stat-row"><span className="stat-label">Найдовша пауза:</span> <span className="stat-value">{rawData.calendar.longestBreakDays} дн.</span></div>
-          </div>
+          )}
         </div>
 
       </div>

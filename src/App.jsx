@@ -7,11 +7,13 @@ import CalendarGrid from './components/CalendarGrid';
 import NotionClone from './components/NotionClone';
 import AnalyticsDashboard from './components/AnalyticsDashboard';
 
+// Оголошуємо ручку ресайзу ТІЛЬКИ ОДИН РАЗ, використовуючи правильний компонент з бібліотеки
 const ResizeHandle = () => <Separator className="resize-handle" />;
 
 export default function App() {
   // === Стан Авторизації ===
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  // ... далі йде твій код без змін
   const [isLoginMode, setIsLoginMode] = useState(true);
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -30,7 +32,8 @@ export default function App() {
   // === Стан Глобального очищення (System Management) ===
   // === Стан Глобального очищення (System Management) ===
   const [isCleanupOpen, setIsCleanupOpen] = useState(false);
-  
+  const [mobileTab, setMobileTab] = useState('calendar');
+
   // ДОДАНО: Стейт для форми очищення
   const [cleanupForm, setCleanupForm] = useState({
     fromDate: '',
@@ -85,6 +88,16 @@ export default function App() {
     }
   }, []);
 
+  useEffect(() => {
+    // Кожні 10 хвилин робимо запит, щоб Render не спав
+    const interval = setInterval(() => {
+      fetch(`${API_URL}/api/health`).catch(err => console.log(err));
+    }, 10 * 60 * 1000); // 10 хвилин
+    
+    // Очищення інтервалу при розмонтуванні компонента
+    return () => clearInterval(interval);
+  }, [API_URL]);
+
   // --- ОБРОБНИК АВТОРИЗАЦІЇ (Зв'язок з бекендом) ---
   const handleAuth = async (e) => {
     e.preventDefault();
@@ -133,6 +146,7 @@ export default function App() {
     setIsCleanupOpen(false);
   };
 
+
   // --- ЕКРАН АВТОРИЗАЦІЇ ---
   if (!isAuthenticated) {
     return (
@@ -165,6 +179,48 @@ export default function App() {
   // --- ОСНОВНА ПРОГРАМА ---
   return (
     <>
+      <div className="desktop-panels">
+      {/* Замість PanelGroup використовуємо Group, замість direction - orientation */}
+      <Group orientation="horizontal">
+        
+        {/* Розміри тепер у рядках з відсотками */}
+        <Panel defaultSize="25%" minSize="20%">
+          {/* Твій компонент, наприклад <PlansTimeline /> */}
+        </Panel>
+
+        <ResizeHandle />
+
+        <Panel defaultSize="50%" minSize="30%">
+          {/* Твій компонент, наприклад <CalendarGrid /> */}
+        </Panel>
+
+        <ResizeHandle />
+
+        <Panel defaultSize="25%" minSize="20%">
+          {/* Твій компонент, наприклад <TasksList /> */}
+        </Panel>
+
+      </Group>
+    </div>
+
+      {/* МОБІЛЬНА ВЕРСІЯ (Вкладки) */}
+      <div className="mobile-container">
+        {mobileTab === 'plans' && <PlansTimeline />}
+        {mobileTab === 'calendar' && <CalendarGrid />}
+        {mobileTab === 'tasks' && <TasksList />}
+        {mobileTab === 'notes' && <NotionClone />}
+        {mobileTab === 'analytics' && <AnalyticsDashboard />}
+      </div>
+
+      {/* МОБІЛЬНЕ МЕНЮ */}
+      <nav className="mobile-nav">
+        <button className={`mobile-nav-btn ${mobileTab === 'plans' ? 'active' : ''}`} onClick={() => setMobileTab('plans')}>🎯<span>Плани</span></button>
+        <button className={`mobile-nav-btn ${mobileTab === 'tasks' ? 'active' : ''}`} onClick={() => setMobileTab('tasks')}>✅<span>Задачі</span></button>
+        <button className={`mobile-nav-btn ${mobileTab === 'calendar' ? 'active' : ''}`} onClick={() => setMobileTab('calendar')}>📅<span>Календар</span></button>
+        <button className={`mobile-nav-btn ${mobileTab === 'notes' ? 'active' : ''}`} onClick={() => setMobileTab('notes')}>📝<span>Notion</span></button>
+        <button className={`mobile-nav-btn ${mobileTab === 'analytics' ? 'active' : ''}`} onClick={() => setMobileTab('analytics')}>📊<span>Аналітика</span></button>
+      </nav>
+
       <Group orientation="horizontal" style={{ height: '100vh', width: '100vw' }}>
         
         {/* ПЕРША (ЛІВА) КОЛОНКА */}
